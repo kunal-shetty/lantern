@@ -1,0 +1,207 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: #08080F;
+    --foreground: #f8f9fa;
+    --card: #141420;
+    --card-foreground: #f8f9fa;
+    --popover: #141420;
+    --popover-foreground: #f8f9fa;
+    --primary: #FF6B2B;
+    --primary-foreground: #08080F;
+    --secondary: #1F1F35;
+    --secondary-foreground: #f8f9fa;
+    --muted: #1F1F35;
+    --muted-foreground: #6b7280;
+    --accent: #FF6B2B;
+    --accent-foreground: #08080F;
+    --destructive: #ef4444;
+    --destructive-foreground: #f8f9fa;
+    --border: rgba(255,255,255,0.08);
+    --input: #1F1F35;
+    --ring: #FF6B2B;
+    --radius: 0.75rem;
+  }
+
+  * {
+    @apply border-border;
+    box-sizing: border-box;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-jakarta), sans-serif;
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255, 107, 43, 0.3); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255, 107, 43, 0.5); }
+
+  /* Focus visible */
+  *:focus-visible {
+    outline: 2px solid #FF6B2B;
+    outline-offset: 2px;
+  }
+
+  /* Selection */
+  ::selection {
+    background: rgba(255, 107, 43, 0.3);
+    color: #f8f9fa;
+  }
+}
+
+@layer components {
+  /* Flame gradient button */
+  .btn-flame {
+    @apply inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-display font-bold text-void-900 transition-all duration-200;
+    background: linear-gradient(135deg, #FF6B2B, #FFD166);
+    box-shadow: 0 0 20px rgba(255, 107, 43, 0.25);
+  }
+  .btn-flame:hover {
+    box-shadow: 0 0 40px rgba(255, 107, 43, 0.45);
+    transform: translateY(-1px);
+  }
+  .btn-flame:active { transform: translateY(0); }
+
+  /* Glass card */
+  .glass-card {
+    @apply rounded-2xl border;
+    background: rgba(20, 20, 32, 0.8);
+    border-color: rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(12px);
+  }
+
+  /* Glow border on hover */
+  .glow-border {
+    @apply border rounded-xl transition-all duration-300;
+    border-color: rgba(255, 255, 255, 0.06);
+  }
+  .glow-border:hover {
+    border-color: rgba(255, 107, 43, 0.35);
+    box-shadow: 0 0 20px rgba(255, 107, 43, 0.08);
+  }
+
+  /* Input style */
+  .input-dark {
+    @apply w-full px-4 py-3 rounded-xl text-white placeholder-zinc-500 transition-all duration-200;
+    background: #1F1F35;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .input-dark:focus {
+    outline: none;
+    border-color: #FF6B2B;
+    box-shadow: 0 0 0 3px rgba(255, 107, 43, 0.15);
+  }
+
+  /* Status badge */
+  .status-badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+
+  /* Flame underline effect */
+  .flame-underline {
+    position: relative;
+  }
+  .flame-underline::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(90deg, #FF6B2B, #FFD166);
+    border-radius: 1px;
+  }
+
+  /* Nav link */
+  .nav-link {
+    @apply flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-400 transition-all duration-200;
+  }
+  .nav-link:hover {
+    @apply text-white;
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .nav-link.active {
+    @apply text-white;
+    background: rgba(255, 107, 43, 0.12);
+    color: #FF6B2B;
+    border-left: 2px solid #FF6B2B;
+    padding-left: calc(0.75rem - 2px);
+  }
+
+  /* Table row */
+  .table-row-hover:hover {
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  /* Ticket card */
+  .ticket-card {
+    background: #141420;
+    border: 1px solid rgba(255, 107, 43, 0.2);
+    border-radius: 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .ticket-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #FF6B2B, #FFD166);
+  }
+
+  /* Stat card */
+  .stat-card {
+    @apply glass-card p-5;
+  }
+
+  /* Section heading */
+  .section-eyebrow {
+    @apply text-xs font-bold tracking-[0.2em] uppercase;
+    color: #FF6B2B;
+  }
+}
+
+@layer utilities {
+  .text-gradient-flame {
+    background: linear-gradient(135deg, #FF6B2B, #FFD166);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .bg-void { background: #08080F; }
+  .bg-card { background: #141420; }
+  .border-dim { border-color: rgba(255, 255, 255, 0.06); }
+  .border-flame { border-color: rgba(255, 107, 43, 0.3); }
+
+  .hover-flame:hover { color: #FF6B2B; }
+
+  .divide-dim > * + * { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Mobile bottom padding for nav */
+@media (max-width: 1024px) {
+  .mobile-bottom-pad {
+    padding-bottom: 80px;
+  }
+}
