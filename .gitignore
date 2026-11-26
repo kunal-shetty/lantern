@@ -27,3 +27,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# python backend
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.db
