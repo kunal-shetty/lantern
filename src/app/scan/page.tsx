@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { QrCode, CheckCircle2, XCircle, AlertCircle, Camera, Loader2 } from "lucide-react";
+import { ticketsApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type ScanResult = {
@@ -60,12 +61,7 @@ export default function ScanPage() {
     setLoading(true);
     setResult(null);
     try {
-      const res = await fetch("/api/checkin", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ticket_code: code.trim().toUpperCase() }),
-      });
-      const data = await res.json();
+      const data = await ticketsApi.checkin({ ticket_code: code.trim().toUpperCase() });
       setResult(data);
     } catch {
       setResult({ success: false, message: "Connection error. Try again." });
