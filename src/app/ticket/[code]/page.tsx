@@ -3,6 +3,7 @@
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { Flame, Download, Calendar, MapPin, Globe, Clock, CheckCircle2, ExternalLink } from "lucide-react";
+import { ticketsApi } from "@/lib/api";
 import { formatEventDateTime, formatCurrency } from "@/lib/utils";
 import type { Attendee, Event } from "@/types";
 
@@ -20,13 +21,7 @@ export default function TicketPage({ params }: { params: Promise<{ code: string 
 
   useEffect(() => {
     async function load() {
-      const res = await fetch(`/api/tickets/${code}`);
-      if (!res.ok) {
-        setError("Ticket not found or invalid.");
-        setLoading(false);
-        return;
-      }
-      const ticketData: TicketData = await res.json();
+      const ticketData = await ticketsApi.get(code);
       setData(ticketData);
 
       // Generate QR code
@@ -43,7 +38,10 @@ export default function TicketPage({ params }: { params: Promise<{ code: string 
 
       setLoading(false);
     }
-    load();
+    load().catch(() => {
+      setError("Ticket not found or invalid.");
+      setLoading(false);
+    });
   }, [code]);
 
   if (loading) {
