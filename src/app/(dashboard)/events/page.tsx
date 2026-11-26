@@ -6,14 +6,13 @@ import {
   Plus, Search, CalendarDays, Users, IndianRupee, MoreVertical,
   Eye, Edit, Trash2, Globe, MapPin, Clock, ExternalLink
 } from "lucide-react";
-import { createClient } from "@/lib/supabase";
+import { eventsApi } from "@/lib/api";
 import { cn, formatCurrency, formatEventDate, formatEventTime, getStatusColor, getEventTypeLabel } from "@/lib/utils";
 import type { Event, EventStats } from "@/types";
 
 const STATUS_FILTERS = ["all", "draft", "published", "completed", "cancelled"] as const;
 
 export default function EventsPage() {
-  const supabase = createClient();
   const [events, setEvents] = useState<Event[]>([]);
   const [stats, setStats] = useState<Record<string, EventStats>>({});
   const [loading, setLoading] = useState(true);
@@ -26,38 +25,30 @@ export default function EventsPage() {
   }, []);
 
   async function loadEvents() {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    try {
+      const data = await eventsApi.list();
+      setEvents(data ?? []);
 
-    const { data } = await supabase
-      .from("events")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
-
-    setEvents(data ?? []);
-
-    if (data?.length) {
-      const { data: statsData } = await supabase
-        .from("event_stats")
-        .select("*")
-        .in("event_id", data.map((e) => e.id));
-
-      const statsMap: Record<string, EventStats> = {};
-      (statsData ?? []).forEach((s: EventStats) => { statsMap[s.event_id] = s; });
-      setStats(statsMap);
+      if (data?.length) {
+        const statsData = await eventsApi.stats(data.map((e) => e.id));
+        const statsMap: Record<string, EventStats> = {};
+        (statsData ?? []).forEach((s: EventStats) => { statsMap[s.event_id] = s; });
+        setStats(statsMap);
+      }
+    } catch (e) {
+      console.error("Failed to load events:", e);
     }
     setLoading(false);
   }
 
   async function deleteEvent(id: string) {
     if (!confirm("Delete this event? This cannot be undone.")) return;
-    await supabase.from("events").delete().eq("id", id);
+    await eventsApi.delete(id);
     setEvents((prev) => prev.filter((e) => e.id !== id));
   }
 
   async function publishEvent(id: string) {
-    await supabase.from("events").update({ status: "published", published_at: new Date().toISOString() }).eq("id", id);
+    await eventsApi.update(id, { status: "published" });
     setEvents((prev) => prev.map((e) => e.id === id ? { ...e, status: "published" } : e));
   }
 
