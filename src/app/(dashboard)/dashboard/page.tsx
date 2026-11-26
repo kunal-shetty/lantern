@@ -6,12 +6,11 @@ import {
   Plus, TrendingUp, Users, IndianRupee, CalendarDays,
   ArrowRight, Zap, ChevronRight, Clock, MapPin, Globe, ExternalLink
 } from "lucide-react";
-import { createClient } from "@/lib/supabase";
+import { auth, eventsApi } from "@/lib/api";
 import { cn, formatCurrency, formatEventDate, formatEventTime, getStatusColor, getEventTypeLabel } from "@/lib/utils";
 import type { Event, EventStats, Profile } from "@/types";
 
 export default function DashboardPage() {
-  const supabase = createClient();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [events, setEvents] = useState<Event[]>([]);
   const [stats, setStats] = useState<EventStats[]>([]);
@@ -19,28 +18,20 @@ export default function DashboardPage() {
 
   useEffect(() => {
     async function load() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const [profileRes, eventsRes, statsRes] = await Promise.all([
-        supabase.from("profiles").select("*").eq("id", user.id).single(),
-        supabase.from("events").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(5),
-        supabase.from("event_stats").select("*").in(
-          "event_id",
-          eventsRes?.data?.map((e: Event) => e.id) ?? []
-        ),
-      ]);
-
-      setProfile(profileRes.data);
-      setEvents(eventsRes.data ?? []);
-      // Re-fetch stats now we have event IDs
-      const eventIds = (eventsRes.data ?? []).map((e: Event) => e.id);
-      if (eventIds.length) {
-        const { data: statsData } = await supabase
-          .from("event_stats")
-          .select("*")
-          .in("event_id", eventIds);
-        setStats(statsData ?? []);
+      try {
+        const [profileData, eventsData] = await Promise.all([
+          auth.me(),
+          eventsApi.list(),
+        ]);
+        setProfile(profileData);
+        const recent = eventsData.slice(0, 5);
+        setEvents(recent);
+        if (recent.length) {
+          const statsData = await eventsApi.stats(recent.map((e: Event) => e.id));
+          setStats(statsData ?? []);
+        }
+      } catch (e) {
+        console.error("Failed to load dashboard:", e);
       }
       setLoading(false);
     }
