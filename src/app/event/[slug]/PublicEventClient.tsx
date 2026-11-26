@@ -32,27 +32,27 @@ export default function PublicEventClient({ event, registeredCount }: Props) {
     setError("");
 
     try {
-      const endpoint = event.approval_required
-        ? `/api/public/events/${event.slug}/apply`
-        : `/api/public/events/${event.slug}/register`;
+      const { publicApi } = await import("@/lib/api");
+      const result: { message?: string; payment_url?: string } = event.approval_required
+        ? await publicApi.apply(event.slug, {
+            name: form.name,
+            email: form.email,
+            phone: form.phone || undefined,
+            application_text: form.application_text,
+          })
+        : await publicApi.register(event.slug, {
+            name: form.name,
+            email: form.email,
+            phone: form.phone || undefined,
+          });
 
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error ?? "Something went wrong. Please try again.");
-      } else if (data.payment_url) {
-        window.location.href = data.payment_url;
+      if (result.payment_url) {
+        window.location.href = result.payment_url;
       } else {
-        setDone({ message: data.message ?? "You're registered!" });
+        setDone({ message: result.message ?? "You're registered!" });
       }
-    } catch {
-      setError("Network error. Please try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error. Please try again.");
     }
     setLoading(false);
   }
