@@ -9,7 +9,7 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   LineChart, Line, CartesianGrid
 } from "recharts";
-import { createClient } from "@/lib/supabase";
+import { eventsApi } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
 import type { Event, EventStats } from "@/types";
 
@@ -19,30 +19,21 @@ interface CombinedStats {
 }
 
 export default function AnalyticsPage() {
-  const supabase = createClient();
   const [data, setData] = useState<CombinedStats[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function load() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      try {
+        const events = await eventsApi.list();
+        if (!events?.length) { setLoading(false); return; }
 
-      const { data: events } = await supabase
-        .from("events")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("start_time", { ascending: false });
-
-      if (!events?.length) { setLoading(false); return; }
-
-      const { data: statsData } = await supabase
-        .from("event_stats")
-        .select("*")
-        .in("event_id", events.map((e) => e.id));
-
-      const statsMap = Object.fromEntries((statsData ?? []).map((s: EventStats) => [s.event_id, s]));
-      setData(events.map((e) => ({ event: e, stats: statsMap[e.id] ?? {} })));
+        const statsData = await eventsApi.stats(events.map((e) => e.id));
+        const statsMap = Object.fromEntries((statsData ?? []).map((s: EventStats) => [s.event_id, s]));
+        setData(events.map((e) => ({ event: e, stats: statsMap[e.id] ?? {} })));
+      } catch (e) {
+        console.error("Failed to load analytics:", e);
+      }
       setLoading(false);
     }
     load();
