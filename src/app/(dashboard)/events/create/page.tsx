@@ -7,8 +7,9 @@ import {
   ChevronRight, Clock, Users, IndianRupee, Check, Loader2,
   Calendar, Link as LinkIcon, AlertCircle
 } from "lucide-react";
-import { createClient } from "@/lib/supabase";
-import { cn, generateSlug } from "@/lib/utils";
+import { aiApi, auth, eventsApi } from "@/lib/api";
+import { API_BASE_URL, getToken } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import type { EventType } from "@/types";
 
 type Step = "basics" | "details" | "registration" | "review";
@@ -21,7 +22,7 @@ const STEP_LABELS: Record<Step, string> = {
   review: "Review & publish",
 };
 
-interface FormData {
+interface EventForm {
   title: string;
   description: string;
   event_type: EventType;
@@ -43,7 +44,7 @@ interface FormData {
   poster_url: string;
 }
 
-const DEFAULT: FormData = {
+const DEFAULT: EventForm = {
   title: "", description: "", event_type: "offline",
   venue_name: "", venue_address: "",
   meeting_url: "", meeting_platform: "zoom",
@@ -56,10 +57,9 @@ const DEFAULT: FormData = {
 
 export default function CreateEventPage() {
   const router = useRouter();
-  const supabase = createClient();
 
   const [step, setStep] = useState<Step>("basics");
-  const [form, setForm] = useState<FormData>(DEFAULT);
+  const [form, setForm] = useState<EventForm>(DEFAULT);
   const [saving, setSaving] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiPrompt, setAiPrompt] = useState("");
@@ -68,7 +68,7 @@ export default function CreateEventPage() {
 
   const stepIndex = STEPS.indexOf(step);
 
-  function update(key: keyof FormData, value: string | boolean) {
+  function update(key: keyof EventForm, value: string | boolean) {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
@@ -76,12 +76,13 @@ export default function CreateEventPage() {
     if (!aiPrompt.trim()) return;
     setAiLoading(true);
     try {
-      const res = await fetch("/api/ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "generate_event", prompt: aiPrompt }),
-      });
-      const data = await res.json();
+      const data = (await aiApi.generate("generate_event", { prompt: aiPrompt })) as {
+        title?: string;
+        description?: string;
+        suggested_price?: number;
+        suggested_capacity?: number;
+        tags?: string[];
+      };
       if (data.title) setForm((p) => ({
         ...p,
         title: data.title ?? p.title,
@@ -96,18 +97,18 @@ export default function CreateEventPage() {
 
   async function uploadPoster(file: File) {
     setUploadingPoster(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
-    const ext = file.name.split(".").pop();
-    const path = `${user.id}/${Date.now()}.${ext}`;
-    const { data, error } = await supabase.storage
-      .from("event-posters")
-      .upload(path, file, { upsert: true });
-
-    if (!error && data) {
-      const { data: urlData } = supabase.storage.from("event-posters").getPublicUrl(path);
-      update("poster_url", urlData.publicUrl);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`${API_BASE_URL}/api/uploads/poster`, {
+        method: "POST",
+        headers: getToken() ? { Authorization: `Bearer ${getToken()}` } : undefined,
+        body: fd,
+      });
+      const data = await res.json();
+      if (data.url) update("poster_url", data.url);
+    } catch (e) {
+      console.error("Poster upload failed:", e);
     }
     setUploadingPoster(false);
   }
@@ -116,44 +117,38 @@ export default function CreateEventPage() {
     setSaving(true);
     setError("");
 
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setSaving(false); return; }
-
     const start = new Date(`${form.start_date}T${form.start_time}`);
     const end = new Date(`${form.end_date || form.start_date}T${form.end_time}`);
 
-    const payload = {
-      user_id: user.id,
-      title: form.title,
-      slug: generateSlug(form.title) + "-" + Date.now().toString(36),
-      description: form.description || null,
-      event_type: form.event_type,
-      venue_name: form.venue_name || null,
-      venue_address: form.venue_address || null,
-      meeting_url: form.meeting_url || null,
-      meeting_platform: form.meeting_url ? form.meeting_platform : null,
-      start_time: start.toISOString(),
-      end_time: end.toISOString(),
-      ticket_price: parseFloat(form.ticket_price) || 0,
-      capacity: parseInt(form.capacity) || 50,
-      approval_required: form.approval_required,
-      invite_only: form.invite_only,
-      organizer_name: form.organizer_name || null,
-      organizer_contact: form.organizer_contact || null,
-      tags: form.tags ? form.tags.split(",").map((t) => t.trim()).filter(Boolean) : null,
-      poster_url: form.poster_url || null,
-      status: asDraft ? "draft" : "published",
-      published_at: asDraft ? null : new Date().toISOString(),
-    };
+    try {
+      const created = await eventsApi.create({
+        title: form.title,
+        description: form.description || undefined,
+        event_type: form.event_type,
+        venue_name: form.venue_name || undefined,
+        venue_address: form.venue_address || undefined,
+        meeting_url: form.meeting_url || undefined,
+        meeting_platform: form.meeting_url ? form.meeting_platform : undefined,
+        start_time: start.toISOString(),
+        end_time: end.toISOString(),
+        ticket_price: parseFloat(form.ticket_price) || 0,
+        capacity: parseInt(form.capacity) || 50,
+        approval_required: form.approval_required,
+        invite_only: form.invite_only,
+        organizer_name: form.organizer_name || undefined,
+        organizer_contact: form.organizer_contact || undefined,
+        tags: form.tags ? form.tags.split(",").map((t) => t.trim()).filter(Boolean) : undefined,
+        poster_url: form.poster_url || undefined,
+      });
 
-    const { data, error } = await supabase.from("events").insert(payload).select().single();
-
-    setSaving(false);
-    if (error) {
-      setError(error.message);
-    } else {
-      router.push(`/events/${data.id}`);
+      if (!asDraft) {
+        await eventsApi.update(created.id, { status: "published" });
+      }
+      router.push(`/events/${created.id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to create event.");
     }
+    setSaving(false);
   }
 
   const isOffline = form.event_type === "offline" || form.event_type === "hybrid";
