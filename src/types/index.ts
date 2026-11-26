@@ -184,6 +184,7 @@ export interface CreateEventBody {
   organizer_name?: string;
   organizer_contact?: string;
   tags?: string[];
+  poster_url?: string;
 }
 
 export interface RegisterBody {
@@ -201,7 +202,6 @@ export interface ApplyBody {
 
 export interface CheckinBody {
   ticket_code: string;
-  event_id: string;
 }
 
 export type AIAction =
