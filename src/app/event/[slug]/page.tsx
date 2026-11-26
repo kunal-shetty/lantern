@@ -1,18 +1,27 @@
 import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase-server";
-import { formatEventDateTime, formatCurrency, getEventTypeLabel } from "@/lib/utils";
+import { API_BASE_URL, analyticsApi } from "@/lib/api";
 import PublicEventClient from "./PublicEventClient";
 import type { Event } from "@/types";
 
+interface PublicEventResponse extends Event {
+  registered_count: number;
+}
+
+async function fetchPublicEvent(slug: string): Promise<PublicEventResponse | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/public/events/${slug}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const supabase = await createClient();
-  const { data: event } = await supabase
-    .from("events")
-    .select("title, description, poster_url")
-    .eq("slug", slug)
-    .eq("status", "published")
-    .single();
+  const event = await fetchPublicEvent(slug);
 
   if (!event) return { title: "Event not found" };
 
@@ -27,29 +36,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function PublicEventPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const supabase = await createClient();
 
-  const { data: event } = await supabase
-    .from("events")
-    .select("*")
-    .eq("slug", slug)
-    .eq("status", "published")
-    .single();
-
+  const event = await fetchPublicEvent(slug);
   if (!event) notFound();
 
-  // Count registrations
-  const { count: registeredCount } = await supabase
-    .from("attendees")
-    .select("*", { count: "exact", head: true })
-    .eq("event_id", event.id)
-    .in("status", ["registered", "checked_in"]);
+  const registeredCount = event.registered_count ?? 0;
 
   // Track page view (fire and forget)
-  supabase.from("analytics_events").insert({
-    event_id: event.id,
-    event_type: "page_view",
-  }).then(() => {});
+  try {
+    analyticsApi.track(event.id, "page_view").catch(() => {});
+  } catch {}
 
   return (
     <PublicEventClient
