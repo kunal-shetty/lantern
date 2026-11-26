@@ -7,7 +7,7 @@ import {
   LayoutDashboard, CalendarDays, QrCode, BarChart3, Settings,
   Flame, LogOut, Plus, Menu, X, Bell, ChevronDown, User
 } from "lucide-react";
-import { createClient } from "@/lib/supabase";
+import { auth, clearToken } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Profile } from "@/types";
 
@@ -22,26 +22,18 @@ const NAV_ITEMS = [
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const supabase = createClient();
-
   const [profile, setProfile] = useState<Profile | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) { router.push("/login"); return; }
-      supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", user.id)
-        .single()
-        .then(({ data }) => setProfile(data));
-    });
+    auth.me()
+      .then(setProfile)
+      .catch(() => { clearToken(); router.push("/login"); });
   }, []);
 
   async function signOut() {
-    await supabase.auth.signOut();
+    auth.signOut();
     router.push("/login");
   }
 
