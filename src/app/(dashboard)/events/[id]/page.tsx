@@ -8,13 +8,12 @@ import {
   Award, ExternalLink, Copy, Clock, MapPin, Globe, Edit,
   CheckCircle2, XCircle, Loader2, Sparkles, TrendingUp
 } from "lucide-react";
-import { createClient } from "@/lib/supabase";
+import { attendeesApi, certificatesApi, eventsApi } from "@/lib/api";
 import { cn, formatCurrency, formatEventDateTime, getStatusColor, getEventTypeLabel } from "@/lib/utils";
 import type { Event, Attendee, EventStats } from "@/types";
 
 export default function EventDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const supabase = createClient();
 
   const [event, setEvent] = useState<Event | null>(null);
   const [attendees, setAttendees] = useState<Attendee[]>([]);
@@ -28,21 +27,25 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
   useEffect(() => { loadData(); }, [id]);
 
   async function loadData() {
-    const [eventRes, attendeesRes, statsRes] = await Promise.all([
-      supabase.from("events").select("*").eq("id", id).single(),
-      supabase.from("attendees").select("*").eq("event_id", id).order("created_at", { ascending: false }),
-      supabase.from("event_stats").select("*").eq("event_id", id).single(),
-    ]);
-    setEvent(eventRes.data);
-    setAttendees(attendeesRes.data ?? []);
-    setStats(statsRes.data);
+    try {
+      const [eventData, attendeesData, statsData] = await Promise.all([
+        eventsApi.get(id),
+        eventsApi.attendees(id),
+        eventsApi.stats([id]),
+      ]);
+      setEvent(eventData);
+      setAttendees(attendeesData ?? []);
+      setStats(statsData[0] ?? null);
+    } catch (e) {
+      console.error("Failed to load event:", e);
+    }
     setLoading(false);
   }
 
   async function approveAttendee(attendeeId: string) {
     setActionLoading(attendeeId);
-    const res = await fetch(`/api/attendees/${attendeeId}/approve`, { method: "POST" });
-    if (res.ok) {
+    const res = await attendeesApi.approve(attendeeId);
+    if (res.success) {
       setAttendees((prev) => prev.map((a) =>
         a.id === attendeeId ? { ...a, status: "approved", approved_at: new Date().toISOString() } : a
       ));
@@ -52,8 +55,8 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
 
   async function rejectAttendee(attendeeId: string) {
     setActionLoading(attendeeId + "-reject");
-    const res = await fetch(`/api/attendees/${attendeeId}/reject`, { method: "POST" });
-    if (res.ok) {
+    const res = await attendeesApi.reject(attendeeId);
+    if (res.success) {
       setAttendees((prev) => prev.map((a) =>
         a.id === attendeeId ? { ...a, status: "rejected", rejected_at: new Date().toISOString() } : a
       ));
@@ -64,37 +67,17 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
   async function scoreApplication(attendee: Attendee) {
     if (!event || !attendee.application_text) return;
     setActionLoading(attendee.id + "-ai");
-    const res = await fetch("/api/ai", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "score_application",
-        context: {
-          event_title: event.title,
-          event_description: event.description,
-          applicant_name: attendee.name,
-          application_text: attendee.application_text,
-          attendee_id: attendee.id,
-        },
-      }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setAttendees((prev) => prev.map((a) =>
-        a.id === attendee.id
-          ? { ...a, ai_fit_score: data.score, ai_fit_summary: data.summary }
-          : a
-      ));
-    }
+    const data = await attendeesApi.score(attendee.id);
+    setAttendees((prev) => prev.map((a) =>
+      a.id === attendee.id
+        ? { ...a, ai_fit_score: data.score, ai_fit_summary: data.summary }
+        : a
+    ));
     setActionLoading(null);
   }
 
   async function sendCertificates() {
-    await fetch("/api/certificates/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ event_id: id }),
-    });
+    await certificatesApi.send(id);
     alert("Certificates sent!");
   }
 
