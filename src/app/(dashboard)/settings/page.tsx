@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Loader2, Save, User, CreditCard, Bell, Shield, Check } from "lucide-react";
-import { createClient } from "@/lib/supabase";
+import { auth } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Profile } from "@/types";
 
@@ -14,7 +14,6 @@ const PLAN_CONFIG = [
 ];
 
 export default function SettingsPage() {
-  const supabase = createClient();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -24,28 +23,25 @@ export default function SettingsPage() {
   const [tab, setTab] = useState<"profile" | "plan" | "notifications">("profile");
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) return;
-      supabase.from("profiles").select("*").eq("id", user.id).single().then(({ data }) => {
-        setProfile(data);
-        setName(data?.name ?? "");
-        setPhone(data?.phone ?? "");
-        setBio(data?.bio ?? "");
-      });
+    auth.me().then((data) => {
+      setProfile(data);
+      setName(data?.name ?? "");
+      setPhone(data?.phone ?? "");
+      setBio(data?.bio ?? "");
     });
   }, []);
 
   async function saveProfile() {
     if (!profile) return;
     setSaving(true);
-    await supabase.from("profiles").update({ name, phone, bio }).eq("id", profile.id);
+    await auth.updateMe({ name, phone, bio });
     setSaving(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   }
 
   async function signOut() {
-    await supabase.auth.signOut();
+    auth.signOut();
     window.location.href = "/login";
   }
 
